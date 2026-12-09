@@ -2,15 +2,17 @@ import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { env } from '#lib/config/env.server';
 import { handleCallback } from '#server/services/oidcService';
+import { sessionCookieOptions } from '#server/utils/session-cookie';
 
 export const GET: RequestHandler = async (event) => {
-  if (!env.OIDC_ENABLED) {
-    throw redirect(307, '/login');
+  const loginPath = `${env.BASE_URL}/login`;
+  if (!env.OIDC_ENABLED || env.DISABLE_AUTH) {
+    throw redirect(307, loginPath);
   }
 
   const stored = event.cookies.get('oidc_state');
   if (!stored) {
-    throw redirect(307, '/login');
+    throw redirect(307, loginPath);
   }
 
   let state: string;
@@ -23,29 +25,18 @@ export const GET: RequestHandler = async (event) => {
     nonce = parsed.nonce;
     codeVerifier = parsed.codeVerifier;
   } catch {
-    throw redirect(307, '/login');
+    throw redirect(307, loginPath);
   }
 
   event.cookies.delete('oidc_state', {
     path: '/'
   });
 
-  const callbackUrl = event.request.url;
-
-  try {
-    const result = await handleCallback(callbackUrl, state, nonce, codeVerifier);
-
-    event.cookies.set('session', result.sessionToken, {
-      path: '/',
-      httpOnly: true,
-      secure: env.HTTP_MODE === 'https',
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 30
-    });
-
-    throw redirect(302, '/dashboard');
-  } catch (err) {
+  const result = await handleCallback(event.url.href, state, nonce, codeVerifier).catch((err) => {
     console.error('OIDC callback error:', err);
-    throw redirect(307, '/login');
-  }
+    throw redirect(307, loginPath);
+  });
+
+  event.cookies.set('session', result.sessionToken, sessionCookieOptions(event.url, env.HTTP_MODE));
+  throw redirect(302, `${env.BASE_URL}/dashboard`);
 };

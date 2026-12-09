@@ -106,9 +106,10 @@ export const validateSession = async (sessionToken: string): Promise<{ user: Use
   return { user: result.user };
 };
 
-export const findUserByOidcId = async (oidcId: string) => {
+export const findUserByOidcId = async (oidcId: string, oidcProvider: string) => {
   return db.query.usersTable.findFirst({
-    where: (users, { eq }) => eq(users.oidcId, oidcId)
+    where: (users, { and, eq }) =>
+      and(eq(users.oidcId, oidcId), eq(users.oidcProvider, oidcProvider))
   });
 };
 
@@ -131,9 +132,11 @@ export const createUserFromOidc = async (
   return { id: userId, username };
 };
 
-export const getFirstAvailableUsername = async (...usernames: string[]) => {
-  for (let username of usernames) {
+export const getFirstAvailableUsername = async (...usernames: unknown[]) => {
+  for (const username of usernames) {
+    if (typeof username !== 'string' || !username.trim()) continue;
     const user = await db.query.usersTable.findFirst({
+      columns: { id: true },
       where: (users, { eq }) => eq(users.username, username)
     });
 

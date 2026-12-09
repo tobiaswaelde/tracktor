@@ -15,8 +15,8 @@ const getConfig = async () => {
   const server = new URL(env.OIDC_ISSUER);
 
   configPromise = client
-    .discovery(server, env.OIDC_CLIENT_ID, {
-      client_secret: env.OIDC_CLIENT_SECRET
+    .discovery(server, env.OIDC_CLIENT_ID, env.OIDC_CLIENT_SECRET, undefined, {
+      execute: [client.enableNonRepudiationChecks]
     })
     .catch((err) => {
       configPromise = null;
@@ -70,9 +70,9 @@ export const handleCallback = async (
   }
 
   const oidcId = claims.sub;
-  const oidcProvider = env.OIDC_ISSUER;
+  const oidcProvider = claims.iss;
 
-  const existingUser = await authService.findUserByOidcId(oidcId);
+  const existingUser = await authService.findUserByOidcId(oidcId, oidcProvider);
 
   if (existingUser) {
     const sessionToken = generateSessionToken();
@@ -81,10 +81,8 @@ export const handleCallback = async (
   }
 
   const username =
-    (await authService.getFirstAvailableUsername(
-      claims.preferred_username as string,
-      claims.email as string
-    )) ?? `oidc_${oidcId.slice(0, 8)}`;
+    (await authService.getFirstAvailableUsername(claims.preferred_username, claims.email)) ??
+    `oidc_${oidcId.slice(0, 8)}`;
 
   const newUser = await authService.createUserFromOidc(username, oidcId, oidcProvider);
   const sessionToken = generateSessionToken();

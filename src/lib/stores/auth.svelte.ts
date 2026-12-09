@@ -1,5 +1,6 @@
 import { goto } from '$app/navigation';
 import { env } from '#lib/config/env';
+import { withBase } from '#lib/utils';
 import { apiClient } from '../helper/api.helper';
 import type { ApiResponse } from '../response';
 import { toast } from 'svelte-sonner';
@@ -56,7 +57,7 @@ class AuthStore {
   };
 
   oidcLogin = () => {
-    window.location.href = '/api/auth/oidc/login';
+    window.location.href = withBase('/api/auth/oidc/login');
   };
 
   login = async (username: string, password: string) => {
